@@ -1,3 +1,13 @@
+// Bay 7 v1. Read only a validated city snapshot and chapter outcomes.
+const bayParam=new URLSearchParams(location.search).get('bay')||''
+const bayCode=/^1[0-4]{8}[0-2][0-5][0-5]$/.test(bayParam)?bayParam:''
+const bayBoard=[...bayCode.slice(1,9)].map(Number)
+bayBoard.splice(4,0,5)
+const bayNeed=+bayCode[9],bayStars=+bayCode[10]
+
+const bayEdition=+bayCode[11]
+const bayTrust=[[4,4,3],[3,4,4],[4,5,4],[4,4,5],[5,4,4],[5,5,5]]
+const bayWire=['Pilots dispute the paper.','The medics missed the broadcast.','Growers keep your sky drawings.','Pilots remember the festival.','Medics rely on your records.','All three factions trust the correction.']
 const $=q=>document.querySelector(q),dlg=$('main'),colors=['#82dc94','#ff9d88','#a3b5ff']
 let sound=false,audio
 function tone(f,t=0){if(sound)phrase([f])}
@@ -62,11 +72,19 @@ const debates=[
  ['Seat a grower',[-1,2,-1],'The first bill makes seeds a public trust.'],
  ['Seat a pilot',[-1,-1,2],'The first bill opens the route between domes.']]
 ]
-function assembly(i=0,trust=[4,4,4],echo='',veto=true){
+function assembly(i=0,trust=bayCode?bayTrust[bayEdition]:[4,4,4],echo='',veto=true){
  const factions=['Medics','Growers','Pilots'],lost=trust.findIndex(x=>x<=0)
+ if(bayCode&&(lost>=0||i===5)){
+  const chair=lost>=0?3:trust.indexOf(Math.max(...trust))
+  const verdict=lost>=0?factions[lost]+' walk out. Earth loses a partner.':factions[chair]+' lead the delegation back to Earth.'
+  const effect=['Welfare +6','Biosphere +6','Power +6','Unity −4'][chair]
+  result('The Council',echo+' '+verdict,'assembly',lost<0)
+  dlg.querySelector('h3').insertAdjacentHTML('afterend','<p>Earth · 2100 · '+effect+'</p><a class="ballot" style="display:block;color:#ffda91;padding:15px 0" href="../tg-civilisation-3000/?bay='+bayCode+chair+'">Carry the vote into Civilisation 3000 →</a>')
+  return
+ }
  if(lost>=0||i===5)return result('The Council',echo+' '+(lost>=0?factions[lost]+' walk out. The charter fails.':'Both domes sign. Your weakest alliance finished at '+Math.min(...trust)+'/7.'),'assembly',lost<0)
  const [title,story,...votes]=debates[i]
- cabinet('The Council',skyline([trust[1]*13,trust[0]*13,50,trust[2]*13],i%2)+'<div class=delegation>'+series(3,j=>'<div>'+factions[j]+' '+trust[j]+'/7<div class=meter><div style="background:'+colors[j]+';width:'+100*trust[j]/7+'%"></div></div></div>')+'</div><p class=echo>'+ (echo||'Keep all three factions above zero for five votes. You can call one recess to skip a vote.')+'</p><small>Vote '+(i+1)+' of 5</small><h3>'+title+'</h3><p>'+story+'</p>'+votes.map(([label,d])=>'<button class=ballot>'+label+'<span>'+d.map((v,k)=>v?factions[k]+' '+sign(v):'').filter(Boolean).join(' · ')+'</span></button>').join('')+(veto?'<button id=recess>Call recess</button>':''))
+ cabinet('The Council',skyline([trust[1]*13,trust[0]*13,50,trust[2]*13],i%2)+'<div class=delegation>'+series(3,j=>'<div>'+factions[j]+' '+trust[j]+'/7<div class=meter><div style="background:'+colors[j]+';width:'+100*trust[j]/7+'%"></div></div></div>')+'</div><p class=echo>'+ (echo||(bayCode?'Bay 7 · 2095 · '+bayWire[bayEdition]+' Keep every faction above zero. The most trusted faction leads Earth’s mission in 2100. Ties favour medics, then growers.':'Keep all three factions above zero for five votes. You can call one recess to skip a vote.'))+'</p><small>Vote '+(i+1)+' of 5</small><h3>'+title+'</h3><p>'+story+'</p>'+votes.map(([label,d])=>'<button class=ballot>'+label+'<span>'+d.map((v,k)=>v?factions[k]+' '+sign(v):'').filter(Boolean).join(' · ')+'</span></button>').join('')+(veto?'<button id=recess>Call recess</button>':''))
  dlg.querySelectorAll('.ballot').forEach((b,j)=>b.onclick=()=>{phrase([165,220+j*55],.1,'triangle');assembly(i+1,trust.map((x,k)=>Math.min(7,x+votes[j][1][k])),votes[j][2],veto)})
  if(veto)$('#recess').onclick=()=>assembly(i+1,trust,i===4?'The factions agree to rotate the chair after a final recess.':'The chair postpones the vote. Your one recess is spent.',false)
 }
